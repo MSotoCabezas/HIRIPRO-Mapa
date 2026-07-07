@@ -1,0 +1,4 @@
+pandas>=2.0
+pyarrow
+plotly>=5.0
+requests
