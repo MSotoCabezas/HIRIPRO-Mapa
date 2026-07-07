@@ -1,8 +1,8 @@
-# Dashboard Red HIRIPRO
+# Mapa Red HIRIPRO
 
 Mapa interactivo de la red de sensores HIRIPRO (PM2.5). Se actualiza **solo cada hora** vía GitHub Actions y se publica en GitHub Pages.
 
-**🔗 Ver el mapa:** https://msotocabezas.github.io/hiripro-dashboard/
+**🔗 Ver el mapa:** https://msotocabezas.github.io/HIRIPRO-Mapa/
 
 ---
 
