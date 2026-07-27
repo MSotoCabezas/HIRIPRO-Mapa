@@ -40,6 +40,9 @@ RAIZ = Path(__file__).resolve().parent.parent
 PUBLIC = RAIZ / "public"
 FMT_ISO = "%Y-%m-%dT%H:%M:%S"
 TZ_CHILE = ZoneInfo("America/Santiago")
+
+# --- DEBUG TEMPORAL: imprime la estructura cruda del JSON una sola vez ---
+_DEBUG_PAGINACION_IMPRESO = False
 # =========================================================
 
 
@@ -55,6 +58,8 @@ def bloques_fechas(desde, hasta):
 
 
 def descargar_bloque(session, codigo, ini, fin):
+    global _DEBUG_PAGINACION_IMPRESO
+
     params = {
         "tabla": "datos",
         "disp.id_proyecto": ID_PROYECTO,
@@ -68,7 +73,29 @@ def descargar_bloque(session, codigo, ini, fin):
             if r.status_code == 400:
                 return []
             r.raise_for_status()
-            return r.json().get("data", {}).get("tableData", []) or []
+            data_completa = r.json()
+
+            # --- DEBUG TEMPORAL: solo la primera vez ---
+            if not _DEBUG_PAGINACION_IMPRESO:
+                _DEBUG_PAGINACION_IMPRESO = True
+                print("\n" + "=" * 60)
+                print(f"DEBUG PAGINACION - bloque {codigo} {ini}..{fin}")
+                print("URL final:", r.url)
+                nivel_data = data_completa.get("data", {})
+                print("Llaves en 'data':", list(nivel_data.keys()))
+                print("Llaves en la raiz del JSON:", list(data_completa.keys()))
+                print("--- Estructura completa (primeros 3000 caracteres) ---")
+                # Recortamos tableData para no inundar el log si es muy largo
+                copia = json.loads(json.dumps(data_completa))
+                if isinstance(copia.get("data", {}).get("tableData"), list):
+                    n = len(copia["data"]["tableData"])
+                    copia["data"]["tableData"] = copia["data"]["tableData"][:2]
+                    copia["data"]["_tableData_total_filas_en_esta_pagina"] = n
+                print(json.dumps(copia, indent=2, ensure_ascii=False)[:3000])
+                print("=" * 60 + "\n")
+            # --- FIN DEBUG TEMPORAL ---
+
+            return data_completa.get("data", {}).get("tableData", []) or []
         except Exception as e:
             print(f"    intento {intento}/{REINTENTOS} fallo ({codigo} {ini}..{fin}): {e}")
             if intento < REINTENTOS:
