@@ -78,20 +78,19 @@ def descargar_bloque(session, codigo, ini, fin):
             # --- DEBUG TEMPORAL: solo la primera vez ---
             if not _DEBUG_PAGINACION_IMPRESO:
                 _DEBUG_PAGINACION_IMPRESO = True
+                nivel_data = data_completa.get("data", {})
+                tabledata = nivel_data.get("tableData", [])
                 print("\n" + "=" * 60)
                 print(f"DEBUG PAGINACION - bloque {codigo} {ini}..{fin}")
                 print("URL final:", r.url)
-                nivel_data = data_completa.get("data", {})
-                print("Llaves en 'data':", list(nivel_data.keys()))
                 print("Llaves en la raiz del JSON:", list(data_completa.keys()))
-                print("--- Estructura completa (primeros 3000 caracteres) ---")
-                # Recortamos tableData para no inundar el log si es muy largo
-                copia = json.loads(json.dumps(data_completa))
-                if isinstance(copia.get("data", {}).get("tableData"), list):
-                    n = len(copia["data"]["tableData"])
-                    copia["data"]["tableData"] = copia["data"]["tableData"][:2]
-                    copia["data"]["_tableData_total_filas_en_esta_pagina"] = n
-                print(json.dumps(copia, indent=2, ensure_ascii=False)[:3000])
+                print("Llaves en 'data':", list(nivel_data.keys()))
+                print("totalCount:", nivel_data.get("totalCount"))
+                print("Contenido de 'tabla':", nivel_data.get("tabla"))
+                print("Filas devueltas en tableData:", len(tabledata))
+                if tabledata:
+                    print("Primera fila - fecha:", tabledata[0].get("fecha"))
+                    print("Ultima fila - fecha:", tabledata[-1].get("fecha"))
                 print("=" * 60 + "\n")
             # --- FIN DEBUG TEMPORAL ---
 
