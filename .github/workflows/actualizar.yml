@@ -2,6 +2,9 @@ name: Actualizar dashboard HIRIPRO
 
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["sitio/**", "pipeline/**", ".github/workflows/**"]
   schedule:
     - cron: "15 * * * *"
 
@@ -31,6 +34,9 @@ jobs:
         run: python pipeline/actualizar.py
         env:
           API_URL: ${{ secrets.API_URL }}
+
+      - name: Agregar paginas estaticas (HIRI PRO 44 en vivo)
+        run: cp -r sitio/. public/
 
       - name: Subir artefacto Pages
         uses: actions/upload-pages-artifact@v3
