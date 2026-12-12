@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HIRI PRO 44 · En vivo</title>
+<link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet">
+<script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+<script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+<style>
+  :root {
+    --bg:#f5f6f8; --card:#fff; --text:#1d2330; --muted:#6b7280; --line:#e5e7eb;
+    --ok:#2ca25f; --warn:#e6a100; --bad:#d73027; --off:#9aa0a6;
+    --q1:#2ca25f; --q2:#e6c200; --q3:#f07c00; --q4:#d73027;
+  }
+  * { box-sizing:border-box; }
+  html, body { margin:0; background:var(--bg); color:var(--text);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  header { display:flex; flex-wrap:wrap; align-items:center; gap:12px 20px;
+    padding:14px 20px; background:var(--card); border-bottom:1px solid var(--line); }
+  header h1 { font-size:18px; margin:0; font-weight:650; }
+  header .sub { color:var(--muted); font-size:13px; }
+  .pill { display:inline-flex; align-items:center; gap:6px; padding:3px 10px;
+    border-radius:999px; font-size:12px; font-weight:600; background:#eef0f3; }
+  .pill .dot { width:9px; height:9px; border-radius:50%; background:var(--off); }
+  .spacer { flex:1; }
+  main { display:grid; gap:14px; padding:14px 20px 20px;
+    grid-template-columns: minmax(0,1fr) minmax(0,1fr); }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:14px; }
+  .card h2 { font-size:13px; font-weight:600; color:var(--muted); margin:0 0 10px;
+    text-transform:uppercase; letter-spacing:.04em; }
+  #kpis { grid-column:1 / -1; display:grid; gap:14px;
+    grid-template-columns: 1.4fr repeat(5, minmax(0,1fr)); }
+  .kpi .valor { font-size:30px; font-weight:650; font-variant-numeric:tabular-nums; line-height:1.1; }
+  .kpi .valor small { font-size:14px; font-weight:500; color:var(--muted); }
+  .kpi .det { font-size:12px; color:var(--muted); margin-top:4px; font-variant-numeric:tabular-nums; }
+  .kpi.pm .valor { font-size:44px; }
+  .cat { display:inline-block; margin-top:6px; padding:2px 10px; border-radius:6px;
+    color:#fff; font-size:12px; font-weight:700; letter-spacing:.03em; }
+  #mapa { height:420px; border-radius:8px; }
+  #grafico-pm, #grafico-amb { height:360px; }
+  #col-graf { display:grid; gap:14px; }
+  .rangos { display:flex; gap:6px; float:right; margin-top:-4px; }
+  .rangos button { border:1px solid var(--line); background:#fff; border-radius:6px;
+    padding:3px 10px; font-size:12px; cursor:pointer; color:var(--text); }
+  .rangos button.on { background:var(--text); color:#fff; border-color:var(--text); }
+  #aviso { grid-column:1 / -1; display:none; background:#fff4e5; border:1px solid #f5c26b;
+    color:#7a4b00; padding:10px 14px; border-radius:8px; font-size:13px; }
+  footer { padding:0 20px 20px; color:var(--muted); font-size:12px; }
+  footer a { color:inherit; }
+  @media (max-width: 1000px) {
+    main { grid-template-columns: 1fr; }
+    #kpis { grid-template-columns: repeat(2, minmax(0,1fr)); }
+    .kpi.pm { grid-column:1 / -1; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>HIRI PRO 44 · Monitoreo en vivo</h1>
+    <div class="sub">Datos minuto a minuto desde la hoja de Google del equipo</div>
+  </div>
+  <span class="pill" id="estado"><span class="dot"></span><span>Cargando…</span></span>
+  <div class="spacer"></div>
+  <div class="sub" id="ultima">Última medición: —</div>
+  <div class="sub" id="refresco">Se actualiza cada minuto</div>
+</header>
+
+<main>
+  <div id="aviso"></div>
+
+  <section id="kpis">
+    <div class="card kpi pm">
+      <h2>PM2.5</h2>
+      <div class="valor" id="k-pm25">—<small> µg/m³</small></div>
+      <div id="k-cat"></div>
+      <div class="det" id="k-pm25-det">media del minuto · mediana —</div>
+    </div>
+    <div class="card kpi"><h2>PM10</h2><div class="valor" id="k-pm10">—</div><div class="det" id="k-pm10-det">µg/m³</div></div>
+    <div class="card kpi"><h2>PM1</h2><div class="valor" id="k-pm1">—</div><div class="det" id="k-pm1-det">µg/m³</div></div>
+    <div class="card kpi"><h2>Temperatura</h2><div class="valor" id="k-temp">—</div><div class="det" id="k-temp-det">SHT31</div></div>
+    <div class="card kpi"><h2>Humedad</h2><div class="valor" id="k-hum">—</div><div class="det" id="k-hum-det">SHT31</div></div>
+    <div class="card kpi"><h2>Equipo</h2><div class="valor" id="k-csq">—</div><div class="det" id="k-eq-det">señal · satélites · batería</div></div>
+  </section>
+
+  <section class="card">
+    <h2>Ubicación</h2>
+    <div id="mapa"></div>
+    <div class="det sub" id="gps-det" style="margin-top:8px"></div>
+  </section>
+
+  <section id="col-graf">
+    <div class="card">
+      <div class="rangos" id="rangos">
+        <button data-h="3">3 h</button>
+        <button data-h="24" class="on">24 h</button>
+        <button data-h="72">3 días</button>
+        <button data-h="168">7 días</button>
+      </div>
+      <h2>PM2.5 (µg/m³)</h2>
+      <div id="grafico-pm"></div>
+    </div>
+  </section>
+
+  <section class="card" style="grid-column:1 / -1">
+    <h2>Temperatura y humedad (SHT31)</h2>
+    <div id="grafico-amb"></div>
+  </section>
+</main>
+
+<footer>
+  Fuente: Google Sheets «HIRI PRO 44 - Mediciones» (copia que el equipo envía cada minuto).
+  Las categorías BUENA/REGULAR/MALA/MUY MALA son las mismas de la pantalla del equipo (referenciales, sobre el valor del minuto).
+  Hora de Chile.
+</footer>
+
+<script>
+// ===================== CONFIGURACIÓN =====================
+// Un archivo de Google Sheets por mes (Apps Script v8). Al empezar un mes nuevo,
+// agrega aquí el ID del archivo "HIRI PRO 44 - Mediciones AAAA-MM" (está en su URL:
+// docs.google.com/spreadsheets/d/<ID>/edit). El archivo debe estar compartido como
+// "Cualquier persona con el enlace: Lector".
+const HOJAS = {
+  "2026-12": "1UkMZR-fa1tvm1yXvDQWCZFLMsyE575j6MraSK2qdVmA",
+};
+const EQUIPO = "HIRI PRO 44";
+const REFRESCO_MS = 60 * 1000;
+const MIN_ACTIVO = 3;        // minutos sin dato para pasar a "Atrasado"
+const HORAS_INACTIVO = 2;    // horas sin dato para pasar a "Inactivo"
+const HUECO_MIN = 3;         // más de 3 min entre filas = corte en el gráfico
+// Sin fix de GPS (y sin posición anterior) se muestra aquí, marcado como aproximado.
+const UBICACION_LAB = { lat: -35.4036, lon: -71.6307, nombre: "Laboratorio UTalca (aprox.)" };
+const TZ = "America/Santiago";
+// Columnas que se leen (nombre en la fila de títulos de la hoja)
+const COLS = ["fecha_utc", "pm1_media", "pm1_mediana", "pm25_media", "pm25_mediana",
+  "pm10_media", "pm10_mediana", "temp_sht31_media", "hum_sht31_media",
+  "lat", "lon", "sats", "csq", "bat_v"];
+// =========================================================
+
+const filas = new Map();          // clave: ms UTC -> fila
+let letras = {};                  // hojaId -> {nombreCol: letra}
+let rangoH = 24;
+let ultimaPosValida = null;
+
+const $ = id => document.getElementById(id);
+const fmtHora = new Intl.DateTimeFormat("es-CL", { timeZone: TZ, day: "2-digit", month: "2-digit",
+  hour: "2-digit", minute: "2-digit", hour12: false });
+// Plotly no maneja zonas horarias: se le pasa la hora de Chile como texto "local".
+const partesCL = new Intl.DateTimeFormat("en-CA", { timeZone: TZ, year: "numeric", month: "2-digit",
+  day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false });
+function isoChile(ms) {
+  const p = Object.fromEntries(partesCL.formatToParts(new Date(ms)).map(x => [x.type, x.value]));
+  return `${p.year}-${p.month}-${p.day} ${p.hour === "24" ? "00" : p.hour}:${p.minute}:${p.second}`;
+}
+function gvizFecha(ms) {           // literal datetime de la Query Language, en UTC
+  return new Date(ms).toISOString().slice(0, 19).replace("T", " ");
+}
+function mesesEntre(desdeMs, hastaMs) {
+  const out = [];
+  const d = new Date(desdeMs); d.setUTCDate(1); d.setUTCHours(0, 0, 0, 0);
+  // los archivos son por mes de Chile; ampliar un mes por lado cubre el borde UTC/Chile
+  d.setUTCMonth(d.getUTCMonth() - 1);
+  while (d.getTime() <= hastaMs + 32 * 864e5) {
+    out.push(d.toISOString().slice(0, 7));
+    d.setUTCMonth(d.getUTCMonth() + 1);
+  }
+  return out;
+}
+
+async function gviz(hojaId, tq) {
+  const url = `https://docs.google.com/spreadsheets/d/${hojaId}/gviz/tq?tqx=out:json&tq=` +
+    encodeURIComponent(tq);
+  const r = await fetch(url, { cache: "no-store" });
+  if (!r.ok) throw new Error(`HTTP ${r.status}`);
+  const txt = await r.text();
+  const ini = txt.indexOf("{"), fin = txt.lastIndexOf("}");
+  const resp = JSON.parse(txt.slice(ini, fin + 1));
+  if (resp.status === "error") throw new Error(resp.errors.map(e => e.detailed_message || e.message).join("; "));
+  return resp.table;
+}
+
+// Fecha gviz "Date(2026,11,12,16,46,0)" (fecha_utc se escribe en UTC) -> ms UTC
+function msDeGviz(v) {
+  const m = /Date\((\d+),(\d+),(\d+)(?:,(\d+),(\d+),(\d+))?\)/.exec(v);
+  if (!m) return NaN;
+  return Date.UTC(+m[1], +m[2], +m[3], +(m[4] || 0), +(m[5] || 0), +(m[6] || 0));
+}
+
+async function letrasDe(hojaId) {
+  if (letras[hojaId]) return letras[hojaId];
+  const t = await gviz(hojaId, "select * limit 0");
+  const mapa = {};
+  for (const c of t.cols) if (c.label) mapa[c.label.trim()] = c.id;
+  const falta = COLS.filter(c => !mapa[c]);
+  if (falta.length) throw new Error("La hoja no tiene las columnas: " + falta.join(", "));
+  return (letras[hojaId] = mapa);
+}
+
+async function cargarHoja(hojaId, desdeMs) {
+  const L = await letrasDe(hojaId);
+  const sel = COLS.map(c => L[c]).join(",");
+  const tq = `select ${sel} where ${L.fecha_utc} > datetime '${gvizFecha(desdeMs)}' order by ${L.fecha_utc}`;
+  const t = await gviz(hojaId, tq);
+  let n = 0;
+  for (const r of t.rows) {
+    const c = r.c;
+    if (!c[0] || !c[0].v) continue;
+    const ms = msDeGviz(c[0].v);
+    if (isNaN(ms)) continue;
+    const fila = { ms };
+    COLS.forEach((nombre, i) => {
+      if (i === 0) return;
+      const v = c[i] ? c[i].v : null;
+      fila[nombre] = (typeof v === "number" && isFinite(v)) ? v : null;
+    });
+    filas.set(ms, fila);
+    n++;
+  }
+  return n;
+}
+
+async function cargar(desdeMs) {
+  const ahora = Date.now();
+  const meses = mesesEntre(desdeMs, ahora).filter(m => HOJAS[m]);
+  const errores = [];
+  for (const m of meses) {
+    try { await cargarHoja(HOJAS[m], desdeMs); }
+    catch (e) { errores.push(`${m}: ${e.message}`); }
+  }
+  const mesActual = isoChile(ahora).slice(0, 7);
+  const avisos = [];
+  if (!HOJAS[mesActual]) avisos.push(`Falta el ID de la hoja de <b>${mesActual}</b> en la configuración (HOJAS). ` +
+    `Se muestran solo los meses configurados.`);
+  if (errores.length) avisos.push("No se pudo leer: " + errores.join(" · "));
+  $("aviso").innerHTML = avisos.join("<br>");
+  $("aviso").style.display = avisos.length ? "block" : "none";
+}
+
+// ---------------------- Presentación ----------------------
+function categoria(pm) {
+  if (pm == null) return null;
+  if (pm <= 12) return ["BUENA", "var(--q1)"];
+  if (pm <= 35) return ["REGULAR", "var(--q2)"];
+  if (pm <= 55) return ["MALA", "var(--q3)"];
+  return ["MUY MALA", "var(--q4)"];
+}
+const f = (v, d = 0) => v == null ? "—" : v.toLocaleString("es-CL", { maximumFractionDigits: d, minimumFractionDigits: d });
+const posValida = r => r && r.lat != null && r.lon != null && !(r.lat === 0 && r.lon === 0)
+  && Math.abs(r.lat) <= 90 && Math.abs(r.lon) <= 180;
+
+function ordenadas() { return [...filas.values()].sort((a, b) => a.ms - b.ms); }
+
+function pintarEstado(ultima) {
+  const pill = $("estado"), dot = pill.querySelector(".dot"), txt = pill.querySelector("span:last-child");
+  if (!ultima) { dot.style.background = "#9aa0a6"; txt.textContent = "Sin datos"; return "#9aa0a6"; }
+  const min = (Date.now() - ultima.ms) / 60000;
+  let color = "#2ca25f", t = "En línea";
+  if (min > HORAS_INACTIVO * 60) { color = "#d73027"; t = "Inactivo"; }
+  else if (min > MIN_ACTIVO) { color = "#e6a100"; t = "Atrasado"; }
+  dot.style.background = color;
+  const hace = min < 1 ? "hace <1 min" : min < 120 ? `hace ${Math.round(min)} min` : `hace ${f(min / 60, 1)} h`;
+  txt.textContent = `${t} · ${hace}`;
+  $("ultima").textContent = "Última medición: " + fmtHora.format(new Date(ultima.ms));
+  return color;
+}
+
+function pintarKpis(u) {
+  if (!u) return;
+  $("k-pm25").innerHTML = `${f(u.pm25_media)}<small> µg/m³</small>`;
+  const cat = categoria(u.pm25_media);
+  $("k-cat").innerHTML = cat ? `<span class="cat" style="background:${cat[1]}">${cat[0]}</span>` : "";
+  $("k-pm25-det").textContent = `media del minuto · mediana ${f(u.pm25_mediana, 1)}`;
+  $("k-pm10").textContent = f(u.pm10_media);
+  $("k-pm10-det").textContent = `µg/m³ · mediana ${f(u.pm10_mediana, 1)}`;
+  $("k-pm1").textContent = f(u.pm1_media);
+  $("k-pm1-det").textContent = `µg/m³ · mediana ${f(u.pm1_mediana, 1)}`;
+  $("k-temp").innerHTML = u.temp_sht31_media == null ? "—" : `${f(u.temp_sht31_media, 1)}<small> °C</small>`;
+  $("k-hum").innerHTML = u.hum_sht31_media == null ? "—" : `${f(u.hum_sht31_media, 0)}<small> %</small>`;
+  $("k-csq").innerHTML = u.csq == null ? "—" : `${f(u.csq)}<small> CSQ</small>`;
+  const bat = u.bat_v == null ? "—" : (u.bat_v === 0 ? "USB" : `${f(u.bat_v, 2)} V`);
+  $("k-eq-det").textContent = `satélites ${f(u.sats)} · batería ${bat}`;
+}
+
+function serie(datos, campo) {
+  // inserta null en los huecos para que la línea se corte
+  const x = [], y = [];
+  let prev = null;
+  for (const r of datos) {
+    if (prev && r.ms - prev > HUECO_MIN * 60000) { x.push(isoChile(prev + 60000)); y.push(null); }
+    x.push(isoChile(r.ms)); y.push(r[campo]);
+    prev = r.ms;
+  }
+  return { x, y };
+}
+
+const cfgPlot = { displayModeBar: false, responsive: true };
+function pintarGraficos(todas) {
+  const desde = Date.now() - rangoH * 3600e3;
+  const datos = todas.filter(r => r.ms >= desde);
+  const rangoX = [isoChile(desde), isoChile(Date.now())];
+  const media = serie(datos, "pm25_media"), mediana = serie(datos, "pm25_mediana");
+  const bandas = [[0, 12, "#2ca25f"], [12, 35, "#e6c200"], [35, 55, "#f07c00"], [55, 1000, "#d73027"]]
+    .map(([a, b, c]) => ({ type: "rect", xref: "paper", x0: 0, x1: 1, y0: a, y1: b,
+      fillcolor: c, opacity: 0.07, line: { width: 0 }, layer: "below" }));
+  const ymax = Math.max(20, ...datos.map(r => r.pm25_media || 0)) * 1.1;
+  Plotly.react("grafico-pm", [
+    { ...media, name: "Media del minuto", type: "scatter", mode: "lines",
+      line: { color: "#1d2330", width: 1.3 }, connectgaps: false },
+    { ...mediana, name: "Mediana del minuto", type: "scatter", mode: "lines",
+      line: { color: "#2b7bd6", width: 1.3 }, connectgaps: false },
+  ], {
+    margin: { t: 6, b: 30, l: 40, r: 10 }, shapes: bandas,
+    xaxis: { type: "date", range: rangoX }, yaxis: { range: [0, ymax], rangemode: "tozero" },
+    legend: { orientation: "h", y: 1.12, x: 0 }, hovermode: "x unified",
+  }, cfgPlot);
+
+  const t = serie(datos, "temp_sht31_media"), h = serie(datos, "hum_sht31_media");
+  Plotly.react("grafico-amb", [
+    { ...t, name: "Temperatura (°C)", type: "scatter", mode: "lines",
+      line: { color: "#d9480f", width: 1.3 }, connectgaps: false },
+    { ...h, name: "Humedad (%)", type: "scatter", mode: "lines", yaxis: "y2",
+      line: { color: "#2b7bd6", width: 1.3 }, connectgaps: false },
+  ], {
+    margin: { t: 6, b: 30, l: 40, r: 40 },
+    xaxis: { type: "date", range: rangoX },
+    yaxis: { title: { text: "°C" } },
+    yaxis2: { title: { text: "%" }, overlaying: "y", side: "right", range: [0, 100] },
+    legend: { orientation: "h", y: 1.12, x: 0 }, hovermode: "x unified",
+  }, cfgPlot);
+}
+
+// ---------------------- Mapa ----------------------
+const mapa = new maplibregl.Map({
+  container: "mapa",
+  style: "https://basemaps.cartocdn.com/gl/voyager-gl-style/style.json",
+  center: [UBICACION_LAB.lon, UBICACION_LAB.lat], zoom: 13,
+});
+mapa.addControl(new maplibregl.NavigationControl(), "top-right");
+let mapaListo = false, pendienteMapa = null, centrado = false;
+mapa.on("load", () => {
+  mapa.addSource("recorrido", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
+  mapa.addLayer({ id: "recorrido", type: "line", source: "recorrido",
+    paint: { "line-color": "#2b7bd6", "line-width": 2, "line-opacity": 0.6 } });
+  mapa.addSource("equipo", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
+  mapa.addLayer({ id: "equipo-halo", type: "circle", source: "equipo",
+    paint: { "circle-radius": 22, "circle-color": ["get", "color"], "circle-opacity": 0.18 } });
+  mapa.addLayer({ id: "equipo", type: "circle", source: "equipo",
+    paint: { "circle-radius": 12, "circle-color": ["get", "color"],
+      "circle-stroke-color": "#fff", "circle-stroke-width": 2 } });
+  mapa.addLayer({ id: "equipo-txt", type: "symbol", source: "equipo",
+    layout: { "text-field": ["get", "etiqueta"], "text-size": 12, "text-offset": [0, 2.1],
+      "text-font": ["Montserrat Regular"], "text-allow-overlap": true },
+    paint: { "text-color": "#1d2330", "text-halo-color": "#fff", "text-halo-width": 1.2 } });
+  mapaListo = true;
+  if (pendienteMapa) pendienteMapa();
+});
+
+function pintarMapa(todas, colorEstado) {
+  const hacer = () => {
+    const u = todas[todas.length - 1];
+    const validas = todas.filter(posValida);
+    if (validas.length) ultimaPosValida = validas[validas.length - 1];
+    let lon, lat, nota;
+    if (posValida(u)) { lon = u.lon; lat = u.lat; nota = `GPS con fix · ${f(u.lat, 5)}, ${f(u.lon, 5)} · ${f(u.sats)} satélites`; }
+    else if (ultimaPosValida) { lon = ultimaPosValida.lon; lat = ultimaPosValida.lat;
+      nota = `Sin fix ahora · última posición válida: ${fmtHora.format(new Date(ultimaPosValida.ms))}`; }
+    else { lon = UBICACION_LAB.lon; lat = UBICACION_LAB.lat;
+      nota = `Sin fix de GPS en el periodo cargado · se muestra ${UBICACION_LAB.nombre}`; }
+    const pm = u && u.pm25_media != null ? ` · ${f(u.pm25_media)} µg/m³` : "";
+    mapa.getSource("equipo").setData({ type: "FeatureCollection", features: [{
+      type: "Feature", geometry: { type: "Point", coordinates: [lon, lat] },
+      properties: { color: colorEstado || "#9aa0a6", etiqueta: EQUIPO + pm } }] });
+    const desde = Date.now() - rangoH * 3600e3;
+    const tramo = validas.filter(r => r.ms >= desde).map(r => [r.lon, r.lat]);
+    mapa.getSource("recorrido").setData({ type: "FeatureCollection", features: tramo.length > 1 ?
+      [{ type: "Feature", geometry: { type: "LineString", coordinates: tramo }, properties: {} }] : [] });
+    $("gps-det").textContent = nota;
+    if (!centrado) { mapa.jumpTo({ center: [lon, lat], zoom: 14 }); centrado = true; }
+  };
+  if (mapaListo) hacer(); else pendienteMapa = hacer;
+}
+
+// ---------------------- Ciclo ----------------------
+let cargadoDesde = Infinity;
+async function refrescar() {
+  try {
+    const necesita = Date.now() - rangoH * 3600e3;
+    if (necesita < cargadoDesde) {             // primera carga o rango más largo
+      await cargar(necesita);
+      cargadoDesde = necesita;
+    } else {                                   // solo lo nuevo (con 10 min de margen por filas atrasadas)
+      const todas = ordenadas();
+      const ult = todas.length ? todas[todas.length - 1].ms : necesita;
+      await cargar(Math.max(necesita, ult - 10 * 60000));
+    }
+  } catch (e) {
+    $("aviso").textContent = "Error al leer la hoja: " + e.message;
+    $("aviso").style.display = "block";
+  }
+  const todas = ordenadas();
+  const u = todas[todas.length - 1];
+  const color = pintarEstado(u);
+  pintarKpis(u);
+  pintarGraficos(todas);
+  pintarMapa(todas, color);
+  $("refresco").textContent = "Revisado " + fmtHora.format(new Date()).split(" ").pop();
+}
+
+$("rangos").addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  document.querySelectorAll("#rangos button").forEach(x => x.classList.toggle("on", x === b));
+  rangoH = +b.dataset.h;
+  refrescar();
+});
+
+refrescar();
+setInterval(refrescar, REFRESCO_MS);
+// el reloj de "hace X min" avanza aunque no lleguen datos
+setInterval(() => { const t = ordenadas(); pintarEstado(t[t.length - 1]); }, 15000);
+</script>
+</body>
+</html>
