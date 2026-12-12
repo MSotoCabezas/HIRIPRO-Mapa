@@ -1,47 +1,31 @@
-name: Actualizar dashboard HIRIPRO
+name: Publicar dashboard HIRI PRO 44
 
+# La página es estática: el navegador lee la hoja de Google directamente.
+# Solo hay que publicarla cuando cambia algo en sitio/.
 on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ["sitio/**", "pipeline/**", ".github/workflows/**"]
-  schedule:
-    - cron: "15 * * * *"
 
 permissions:
   pages: write
   id-token: write
 
 concurrency:
-  group: actualizar-dashboard
-  cancel-in-progress: false
+  group: publicar-dashboard
+  cancel-in-progress: true
 
 jobs:
-  actualizar:
+  publicar:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
-
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-
-      - name: Instalar dependencias
-        run: pip install pandas requests
-
-      - name: Descargar datos y generar mapa
-        run: python pipeline/actualizar.py
-        env:
-          API_URL: ${{ secrets.API_URL }}
-
-      - name: Agregar paginas estaticas (HIRI PRO 44 en vivo)
-        run: cp -r sitio/. public/
 
       - name: Subir artefacto Pages
         uses: actions/upload-pages-artifact@v3
         with:
-          path: public
+          path: sitio
 
       - name: Publicar en GitHub Pages
         uses: actions/deploy-pages@v4
