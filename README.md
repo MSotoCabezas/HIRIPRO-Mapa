@@ -4,6 +4,32 @@ Mapa interactivo de la red de sensores HIRIPRO (PM2.5). Se actualiza **solo cada
 
 **🔗 Ver el mapa:** https://msotocabezas.github.io/HIRIPRO-Mapa/
 
+**🔗 HIRI PRO 44 en vivo (minuto a minuto):** https://msotocabezas.github.io/HIRIPRO-Mapa/envivo/
+
+---
+
+## HIRI PRO 44 en vivo
+
+Página `sitio/envivo/index.html`. A diferencia del mapa general, **no depende de GitHub Actions para
+actualizarse**: el navegador lee directo la hoja de Google «HIRI PRO 44 - Mediciones» (la copia que el equipo
+manda cada minuto) y se refresca sola cada 60 s. Muestra PM2.5/PM10/PM1 (media y mediana del minuto),
+temperatura y humedad, señal, satélites, batería, estado (En línea / Atrasado / Inactivo), ubicación GPS
+(si no hay fix, la última posición válida o el laboratorio) y gráficos de 3 h, 24 h, 3 y 7 días.
+
+Requisitos:
+- La hoja debe estar compartida como **"Cualquier persona con el enlace: Lector"**.
+- **Cada mes nuevo** (el script crea un archivo por mes desde enero 2027) hay que agregar el ID del archivo en
+  `HOJAS`, al inicio del `<script>` de `sitio/envivo/index.html`:
+
+  ```js
+  const HOJAS = {
+    "2026-12": "1UkMZR-fa1tvm1yXvDQWCZFLMsyE575j6MraSK2qdVmA",
+    "2027-01": "<ID del archivo HIRI PRO 44 - Mediciones 2027-01>",
+  };
+  ```
+  Si falta el mes actual, la página muestra un aviso amarillo.
+- Los cambios en `sitio/` se publican solos al hacer commit en `main`.
+
 ---
 
 ## ¿Cómo funciona?
@@ -101,6 +127,8 @@ hiripro-dashboard/
 │   └── actualizar.yml        ← programa la actualización cada hora
 ├── pipeline/
 │   └── actualizar.py         ← script que descarga, procesa y genera el mapa
+├── sitio/
+│   └── envivo/index.html     ← HIRI PRO 44 en vivo (lee Google Sheets desde el navegador)
 ├── .gitignore
 └── README.md                 ← este archivo
 ```
